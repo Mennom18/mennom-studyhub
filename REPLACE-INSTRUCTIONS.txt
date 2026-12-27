@@ -1,0 +1,25 @@
+MENNOM STUDYHUB — PROJECT REPLACEMENT PACKAGE
+
+WHAT IS INCLUDED
+- Complete current MENNOM STUDYHUB source project.
+- BIO 101 added to the course catalogue.
+- BIO 101's 100-question bank connected to the main question bank.
+- Existing GST 211 question bank preserved (140 questions).
+
+IMPORTANT
+This package is the current project snapshot with the BIO 101 connection fixed. It does NOT claim that every planned course, all study materials, or the separate TRCN PQE section has been completed.
+
+HOW TO REPLACE YOUR PROJECT
+1. Close the running Vite terminal and close VS Code for this project.
+2. Make a backup copy of your existing mennom-studyhub folder.
+3. Extract this ZIP.
+4. Open the extracted mennom-studyhub folder in VS Code.
+5. In the VS Code terminal, run:
+   npm install
+6. Create a file named .env in the project root (same level as package.json).
+7. Copy the two variable names from .env.example into .env and enter your own Supabase URL and publishable/anon key.
+8. Run:
+   npm run dev
+9. Open the localhost address Vite displays.
+
+Do not upload your .env file or Vercel credentials when sharing the project ZIP.
