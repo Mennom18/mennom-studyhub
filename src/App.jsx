@@ -140,6 +140,8 @@ function App() {
   const [examSubmitted, setExamSubmitted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [cbtSearch, setCbtSearch] = useState("");
+  const [scoreEmailLoading, setScoreEmailLoading] = useState(false);
+  const [scoreEmailMessage, setScoreEmailMessage] = useState("");
 
   // FREE CBT ALLOWANCE
   const [questionsUsed, setQuestionsUsed] = useState(() => {
@@ -321,6 +323,21 @@ function App() {
 
     return () => clearTimeout(timer);
   }, [examStarted, examSubmitted, timeLeft]);
+
+  // CBT BROWSER BACK: return to the CBT course list.
+  useEffect(() => {
+    function handleCbtPopState() {
+      if (activePage === "CBT Practice" && (examStarted || examSubmitted)) {
+        resetExam();
+      }
+    }
+
+    window.addEventListener("popstate", handleCbtPopState);
+
+    return () => {
+      window.removeEventListener("popstate", handleCbtPopState);
+    };
+  }, [activePage, examStarted, examSubmitted]);
 
   // NAVIGATION
   function navigate(page) {
@@ -626,6 +643,39 @@ function App() {
           previous + examQuestions.length
         )
       );
+    }
+  }
+
+  async function emailScorecard() {
+    if (!user?.email) {
+      setScoreEmailMessage("No email address is attached to your account. Please update your account email and try again.");
+      return;
+    }
+
+    setScoreEmailLoading(true);
+    setScoreEmailMessage("");
+
+    try {
+      const data = await invokeAuthenticatedFunction("email-scorecard", {
+        body: {
+          course: selectedCourse,
+          score,
+          total: examQuestions.length,
+          percentage,
+          completedAt: new Date().toISOString(),
+        },
+      });
+
+      if (!data?.success) {
+        throw new Error(data?.error || "The scorecard could not be sent.");
+      }
+
+      setScoreEmailMessage(`A copy of your scorecard has been sent to ${user.email}.`);
+    } catch (error) {
+      console.error("Scorecard email error:", error);
+      setScoreEmailMessage(error.message || "Unable to send the scorecard. Please try again.");
+    } finally {
+      setScoreEmailLoading(false);
     }
   }
 
@@ -1468,9 +1518,23 @@ function App() {
                             ? "course-select-card selected"
                             : "course-select-card"
                         }
-                        onClick={() =>
-                          setSelectedCourse(course.name)
-                        }
+                        onClick={() => {
+                          const courseQuestions = questionBank[course.name] || [];
+                          const canStart =
+                            user &&
+                            courseQuestions.length > 0 &&
+                            (isPremium || remainingQuestions > 0);
+
+                          startExam(course.name);
+
+                          if (canStart) {
+                            window.history.pushState(
+                              { mennomCbt: true },
+                              "",
+                              window.location.href
+                            );
+                          }
+                        }}
                         style={{
                           minHeight: "150px",
                           padding: "20px",
@@ -1537,45 +1601,6 @@ function App() {
                       No courses match “{cbtSearch}”. Try another course code or title.
                     </p>
                   )}
-
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "14px",
-                      marginTop: "24px",
-                      paddingTop: "20px",
-                      borderTop: "1px solid #e8edf5",
-                    }}
-                  >
-                    <span
-                      style={{
-                        color: "#64748b",
-                        fontSize: "13px",
-                      }}
-                    >
-                      {selectedCourse
-                        ? `${selectedCourse} selected`
-                        : "Select a course above to continue"}
-                    </span>
-
-                    <button
-                      className="primary-button start-exam-button"
-                      disabled={
-                        !selectedCourse ||
-                        (!isPremium && remainingQuestions <= 0)
-                      }
-                      onClick={() => startExam(selectedCourse)}
-                      style={{
-                        minWidth: "190px",
-                        margin: 0,
-                      }}
-                    >
-                      Start CBT Practice →
-                    </button>
-                  </div>
 
                   {!isPremium && remainingQuestions <= 0 && (
                     <p
@@ -1709,6 +1734,22 @@ function App() {
                 </div>
 
                 <h3>{percentage}%</h3>
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={emailScorecard}
+                  disabled={scoreEmailLoading}
+                  style={{ marginTop: "12px" }}
+                >
+                  {scoreEmailLoading ? "Sending scorecard..." : "Email Me a Copy"}
+                </button>
+
+                {scoreEmailMessage && (
+                  <p role="status" aria-live="polite" style={{ marginTop: "10px" }}>
+                    {scoreEmailMessage}
+                  </p>
+                )}
 
                 <p>
                   {percentage >= 70
