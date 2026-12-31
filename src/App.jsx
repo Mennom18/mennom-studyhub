@@ -6,6 +6,7 @@ import { studyMaterials } from "./studyMaterials";
 import Auth from "./Auth";
 import TRCN from "./TRCN";
 import { supabase } from "./supabase";
+import PWAInstallPrompt from "./PWAInstallPrompt";
 
 const FREE_QUESTION_LIMIT = 30;
 const PREMIUM_QUESTION_LIMIT = 100;
@@ -128,6 +129,7 @@ function App() {
   // PAYSTACK
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
+  const [paymentReference, setPaymentReference] = useState("");
   const paymentVerificationRef = useRef("");
   const callbackProcessingRef = useRef(false);
 
@@ -140,8 +142,6 @@ function App() {
   const [examSubmitted, setExamSubmitted] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [cbtSearch, setCbtSearch] = useState("");
-  const [scoreEmailLoading, setScoreEmailLoading] = useState(false);
-  const [scoreEmailMessage, setScoreEmailMessage] = useState("");
 
   // FREE CBT ALLOWANCE
   const [questionsUsed, setQuestionsUsed] = useState(() => {
@@ -324,21 +324,6 @@ function App() {
     return () => clearTimeout(timer);
   }, [examStarted, examSubmitted, timeLeft]);
 
-  // CBT BROWSER BACK: return to the CBT course list.
-  useEffect(() => {
-    function handleCbtPopState() {
-      if (activePage === "CBT Practice" && (examStarted || examSubmitted)) {
-        resetExam();
-      }
-    }
-
-    window.addEventListener("popstate", handleCbtPopState);
-
-    return () => {
-      window.removeEventListener("popstate", handleCbtPopState);
-    };
-  }, [activePage, examStarted, examSubmitted]);
-
   // NAVIGATION
   function navigate(page) {
     if (!user && page !== "Home" && page !== "Account") {
@@ -423,6 +408,17 @@ function App() {
     }
 
     if (paymentLoading) return;
+
+    const readyForOtp = window.confirm(
+      "Before you continue:\n\n" +
+      "1. Complete your card payment on the Paystack page.\n" +
+      "2. If your bank sends an OTP by SMS, keep the Paystack checkout open.\n" +
+      "3. Read the OTP from your phone notification, or switch to Messages and return to the SAME browser tab using Recent Apps.\n" +
+      "4. Do not press the browser Back button or close the Paystack page.\n\n" +
+      "Continue to Paystack now?"
+    );
+
+    if (!readyForOtp) return;
 
     setPaymentLoading(true);
     setPaymentMessage("");
@@ -643,39 +639,6 @@ function App() {
           previous + examQuestions.length
         )
       );
-    }
-  }
-
-  async function emailScorecard() {
-    if (!user?.email) {
-      setScoreEmailMessage("No email address is attached to your account. Please update your account email and try again.");
-      return;
-    }
-
-    setScoreEmailLoading(true);
-    setScoreEmailMessage("");
-
-    try {
-      const data = await invokeAuthenticatedFunction("email-scorecard", {
-        body: {
-          course: selectedCourse,
-          score,
-          total: examQuestions.length,
-          percentage,
-          completedAt: new Date().toISOString(),
-        },
-      });
-
-      if (!data?.success) {
-        throw new Error(data?.error || "The scorecard could not be sent.");
-      }
-
-      setScoreEmailMessage(`A copy of your scorecard has been sent to ${user.email}.`);
-    } catch (error) {
-      console.error("Scorecard email error:", error);
-      setScoreEmailMessage(error.message || "Unable to send the scorecard. Please try again.");
-    } finally {
-      setScoreEmailLoading(false);
     }
   }
 
@@ -1055,6 +1018,9 @@ function App() {
           </nav>
         </div>
       </header>
+
+      {/* PWA INSTALL PROMPT */}
+      <PWAInstallPrompt />
 
       <main>
         {/* HOME PAGE */}
@@ -1518,23 +1484,9 @@ function App() {
                             ? "course-select-card selected"
                             : "course-select-card"
                         }
-                        onClick={() => {
-                          const courseQuestions = questionBank[course.name] || [];
-                          const canStart =
-                            user &&
-                            courseQuestions.length > 0 &&
-                            (isPremium || remainingQuestions > 0);
-
-                          startExam(course.name);
-
-                          if (canStart) {
-                            window.history.pushState(
-                              { mennomCbt: true },
-                              "",
-                              window.location.href
-                            );
-                          }
-                        }}
+                        onClick={() =>
+                          setSelectedCourse(course.name)
+                        }
                         style={{
                           minHeight: "150px",
                           padding: "20px",
@@ -1601,6 +1553,45 @@ function App() {
                       No courses match “{cbtSearch}”. Try another course code or title.
                     </p>
                   )}
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "14px",
+                      marginTop: "24px",
+                      paddingTop: "20px",
+                      borderTop: "1px solid #e8edf5",
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: "#64748b",
+                        fontSize: "13px",
+                      }}
+                    >
+                      {selectedCourse
+                        ? `${selectedCourse} selected`
+                        : "Select a course above to continue"}
+                    </span>
+
+                    <button
+                      className="primary-button start-exam-button"
+                      disabled={
+                        !selectedCourse ||
+                        (!isPremium && remainingQuestions <= 0)
+                      }
+                      onClick={() => startExam(selectedCourse)}
+                      style={{
+                        minWidth: "190px",
+                        margin: 0,
+                      }}
+                    >
+                      Start CBT Practice →
+                    </button>
+                  </div>
 
                   {!isPremium && remainingQuestions <= 0 && (
                     <p
@@ -1734,22 +1725,6 @@ function App() {
                 </div>
 
                 <h3>{percentage}%</h3>
-
-                <button
-                  type="button"
-                  className="primary-button"
-                  onClick={emailScorecard}
-                  disabled={scoreEmailLoading}
-                  style={{ marginTop: "12px" }}
-                >
-                  {scoreEmailLoading ? "Sending scorecard..." : "Email Me a Copy"}
-                </button>
-
-                {scoreEmailMessage && (
-                  <p role="status" aria-live="polite" style={{ marginTop: "10px" }}>
-                    {scoreEmailMessage}
-                  </p>
-                )}
 
                 <p>
                   {percentage >= 70
@@ -2519,40 +2494,39 @@ function App() {
                     <h2>Payment Verification</h2>
 
                     <p>
-                      If you have already made a payment but Premium is not active,
-                      you can retry verification using your payment reference.
+                      If Paystack deducted your money but Premium did not activate,
+                      enter the payment reference from your Paystack receipt or transaction record.
                     </p>
 
+                    <label
+                      htmlFor="payment-reference"
+                      style={{ display: "block", marginTop: "12px", fontWeight: 600 }}
+                    >
+                      Paystack payment reference
+                    </label>
+                    <input
+                      id="payment-reference"
+                      type="text"
+                      value={paymentReference}
+                      onChange={(event) => setPaymentReference(event.target.value)}
+                      placeholder="Paste your payment reference"
+                      autoComplete="off"
+                      style={{
+                        width: "100%",
+                        boxSizing: "border-box",
+                        marginTop: "8px",
+                        padding: "12px",
+                        border: "1px solid #cbd5e1",
+                        borderRadius: "8px",
+                      }}
+                    />
                     <button
                       className="secondary-button"
-                      style={{
-                        marginTop: "10px",
-                        display: "block",
-                      }}
-                      disabled={paymentLoading}
-                      onClick={() =>
-                        retryPaymentVerification(
-                          "MENNOM_974d4649-da94-4bbc-a2d9-6341bec40a07"
-                        )
-                      }
+                      style={{ marginTop: "10px", display: "block" }}
+                      disabled={paymentLoading || !paymentReference.trim()}
+                      onClick={() => retryPaymentVerification(paymentReference)}
                     >
-                      Check First Existing Payment
-                    </button>
-
-                    <button
-                      className="secondary-button"
-                      style={{
-                        marginTop: "10px",
-                        display: "block",
-                      }}
-                      disabled={paymentLoading}
-                      onClick={() =>
-                        retryPaymentVerification(
-                          "MENNOM_716845a7-40d4-4cfd-bd62-73d8eff59a3b"
-                        )
-                      }
-                    >
-                      Check Second Existing Payment
+                      {paymentLoading ? "Checking payment..." : "Verify My Payment"}
                     </button>
 
                     {paymentMessage && (

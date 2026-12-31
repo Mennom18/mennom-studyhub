@@ -3,14 +3,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+
     <meta name="theme-color" content="#123b78" />
+    <meta name="background-color" content="#ffffff" />
     <meta
       name="description"
       content="MENNOM STUDYHUB — Your studies. Your progress. Your future."
     />
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <!-- App Icons -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-512.png" />
+
+    <!-- iPhone Installation Settings -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MENNOM STUDYHUB" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <meta name="mobile-web-app-capable" content="yes" />
+
     <title>MENNOM STUDYHUB</title>
   </head>
+
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
